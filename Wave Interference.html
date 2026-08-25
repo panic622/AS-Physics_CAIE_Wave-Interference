@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>波的干涉演示 · Wave Interference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f1f5f9; color: #1e293b; padding: 16px; }
+  h1 { font-size: 22px; text-align: center; }
+  .sub { text-align: center; color: #64748b; font-size: 13px; margin: 6px 0 16px; }
+  .layout { display: flex; gap: 16px; max-width: 1280px; margin: 0 auto; align-items: stretch; }
+  .canvas-box { flex: 1; min-width: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; }
+  canvas { display: block; width: 100%; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button { padding: 7px 14px; border: none; border-radius: 7px; background: #2563eb; color: #fff; font-size: 14px; cursor: pointer; }
+  button.ghost { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .chk { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #334155; }
+  .chk.mode { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 7px; padding: 5px 10px; font-weight: 600; }
+  .panel { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; }
+  .card h2 { font-size: 15px; margin-bottom: 10px; }
+  .blue h2 { color: #2563eb; } .green h2 { color: #059669; } .gray h2 { color: #475569; }
+  .row { margin-bottom: 14px; }
+  .row label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+  .row .val { display: flex; align-items: center; gap: 4px; }
+  input[type=number] { width: 72px; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; text-align: right; }
+  input[type=range] { width: 100%; accent-color: #2563eb; }
+  .green input[type=range] { accent-color: #059669; }
+  .gray input[type=range] { accent-color: #475569; }
+  .hint { font-size: 12px; color: #94a3b8; line-height: 1.7; }
+  .speed { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 160px; font-size: 13px; color: #64748b; }
+  @media (max-width: 900px) { .layout { flex-direction: column; } .panel { width: 100%; } }
+</style>
+</head>
+<body>
+
+<h1>波的干涉演示 · Wave Interference</h1>
+<p class="sub">两个半波脉冲(一个波峰 / 波谷)相向而行,相遇时叠加 —— 观察相长与相消干涉中质点的真实位置</p>
+
+<div class="layout">
+  <!-- 左:图像 -->
+  <div class="canvas-box">
+    <canvas id="cv"></canvas>
+    <div class="toolbar">
+      <button id="btnPlay">▶ 播放</button>
+      <button id="btnStep" class="ghost">⏭ 单步</button>
+      <button id="btnReset" class="ghost">↺ 重置</button>
+      <label class="chk mode"><input type="checkbox" id="chkStat"> 驻波模式 Stationary wave</label>
+      <label class="chk"><input type="checkbox" id="chkComp" checked> 显示两个分波(虚线)</label>
+      <label class="chk"><input type="checkbox" id="chkPart" checked> 显示质点</label>
+      <div class="speed">速度 <input type="range" id="rngSpeed" min="0.2" max="2" step="0.1" value="1"> <span id="spdVal">×1.0</span></div>
+    </div>
+  </div>
+
+  <!-- 右:参数 -->
+  <div class="panel">
+    <div class="card blue">
+      <h2>波 1(向右 →)</h2>
+      <div class="row">
+        <label>振幅 A₁(负值=波谷)<span class="val"><input type="number" id="numA1" min="-200" max="200" step="2" value="60"> px</span></label>
+        <input type="range" id="rngA1" min="-200" max="200" step="2" value="60">
+      </div>
+      <div class="row">
+        <label>波长 λ₁<span class="val"><input type="number" id="numL1" min="20" step="4" value="200"> px</span></label>
+        <input type="range" id="rngL1" min="20" max="800" step="4" value="200">
+      </div>
+    </div>
+    <div class="card green">
+      <h2>波 2(向左 ←)</h2>
+      <div class="row">
+        <label>振幅 A₂(负值=波谷)<span class="val"><input type="number" id="numA2" min="-200" max="200" step="2" value="60"> px</span></label>
+        <input type="range" id="rngA2" min="-200" max="200" step="2" value="60">
+      </div>
+      <div class="row">
+        <label>波长 λ₂<span class="val"><input type="number" id="numL2" min="20" step="4" value="200"> px</span></label>
+        <input type="range" id="rngL2" min="20" max="800" step="4" value="200">
+      </div>
+    </div>
+    <div class="card gray">
+      <h2>初始条件</h2>
+      <div class="row">
+        <label>两波相对距离 d<span class="val"><input type="number" id="numD" min="150" max="900" step="10" value="520"> px</span></label>
+        <input type="range" id="rngD" min="150" max="900" step="10" value="520">
+      </div>
+      <p class="hint" id="hintPulse">提示:把 A₂ 调为负值即波谷,可演示相消干涉;两波振幅大小相同、符号相反时,完全相遇的瞬间质点全部静止在平衡位置。</p>
+      <p class="hint" id="hintStat" style="display:none">驻波模式:两列连续正弦波从间距 d 出发相向传播,相遇区域内叠加。当 λ₁ = λ₂ 且 A₁ = A₂ 时形成驻波 —— 波节(node)处质点始终不动,波腹(antinode)处振幅最大(2A);波节间距 = λ/2。波长输入框不设上限,可直接键入任意值。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const SPEED = 130; // px/s
+
+const P = { A1: 60, L1: 200, A2: 60, L2: 200, D: 520, speed: 1,
+            showComp: true, showPart: true, running: false, stationary: false };
+let x1 = 0, x2 = 0; // 波前位置(驻波模式)/ 脉冲中心(脉冲模式)
+let started = false;
+
+function resetSim() {
+  const W = cv.clientWidth;
+  x1 = W / 2 - P.D / 2;
+  x2 = W / 2 + P.D / 2;
+}
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.parentElement.clientWidth - 16, h = 440;
+  cv.width = w * dpr; cv.height = h * dpr;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!started) resetSim();
+}
+window.addEventListener('resize', resize);
+
+// 脉冲模式:半波脉冲,宽度 = λ/2,单个波峰(A>0)或波谷(A<0)
+function pulseY(x, center, amp, wl) {
+  const half = wl / 2;
+  const xi = x - center;
+  if (Math.abs(xi) > half / 2) return 0;
+  return amp * Math.sin(Math.PI * (xi + half / 2) / half);
+}
+// 驻波模式:带波前的连续行波 —— 可以看到两波从间距 d 出发、相遇、形成驻波
+// 波1向右传播,波前在 x1,波存在于 x ≤ x1;波2向左传播,波前在 x2,波存在于 x ≥ x2
+function contY1(x) { return x <= x1 ? P.A1 * Math.sin(2 * Math.PI * (x - x1) / P.L1) : 0; }
+function contY2(x) { return x >= x2 ? P.A2 * Math.sin(2 * Math.PI * (x2 - x) / P.L2) : 0; }
+
+let last = performance.now();
+function draw(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  if (P.running) { x1 += SPEED * dt * P.speed; x2 -= SPEED * dt * P.speed; }
+
+  const W = cv.clientWidth, H = cv.clientHeight, midY = H / 2;
+  ctx.clearRect(0, 0, W, H);
+
+  // 背景网格
+  ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
+  for (let gx = 0; gx < W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+
+  const stat = P.stationary;
+  const y1 = stat ? contY1 : (x => pulseY(x, x1, P.A1, P.L1));
+  const y2 = stat ? contY2 : (x => pulseY(x, x2, P.A2, P.L2));
+
+  // 相遇(叠加)区域
+  let ovL, ovR;
+  if (stat) { ovL = x2; ovR = x1; }          // 波前已交叉的部分
+  else {
+    const h1 = P.L1 / 4, h2 = P.L2 / 4;
+    ovL = Math.max(x1 - h1, x2 - h2); ovR = Math.min(x1 + h1, x2 + h2);
+  }
+  const overlapping = ovR > ovL;
+
+  // 驻波判定:等波长、等振幅
+  const isStanding = stat && Math.abs(P.L1 - P.L2) < 0.01 && Math.abs(P.A1 - P.A2) < 0.01 && P.A1 !== 0;
+
+  // 相遇区域高亮
+  if (overlapping) {
+    ctx.fillStyle = isStanding ? 'rgba(124,58,237,0.07)' : 'rgba(250,204,21,0.12)';
+    ctx.fillRect(ovL, 0, ovR - ovL, H);
+    if (!stat) {
+      const midX = (ovL + ovR) / 2;
+      const sum = y1(midX) + y2(midX);
+      ctx.fillStyle = '#b45309'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(sum * P.A1 >= 0 && Math.abs(sum) > 1 ? '▲ Superposition region: constructive interference' : '▼ Superposition region: destructive interference', midX, 26);
+    }
+  }
+
+  // 平衡线
+  ctx.strokeStyle = 'rgba(100,116,139,0.5)'; ctx.setLineDash([6, 6]);
+  ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(W, midY); ctx.stroke(); ctx.setLineDash([]);
+
+  function plot(fn, color, width, dash, x0 = 0, xEnd = W) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+    ctx.beginPath();
+    for (let x = x0; x <= xEnd; x += 1.5) {
+      const y = midY - fn(x);
+      x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (P.showComp) {
+    plot(y1, 'rgba(37,99,235,0.75)', 1.8, [7, 5]);
+    plot(y2, 'rgba(5,150,105,0.75)', 1.8, [7, 5]);
+  }
+  plot(x => y1(x) + y2(x), '#dc2626', 3.2, []);
+
+  // ---- 驻波:包络 + 波节(node)与波腹(antinode),只在相遇区域内 ----
+  if (stat) {
+    if (isStanding && overlapping) {
+      const lam = P.L1, A = P.A1, k = 2 * Math.PI / lam;
+      const phi = k * (x1 + x2) / 2; // x1+x2 恒定 → 波节位置固定
+      const env = x => 2 * Math.abs(A) * Math.cos(k * x - phi);
+
+      // 包络(±2A|cos|),仅相遇区域
+      plot(env, 'rgba(100,116,139,0.55)', 1.2, [3, 4], ovL, ovR);
+      plot(x => -env(x), 'rgba(100,116,139,0.55)', 1.2, [3, 4], ovL, ovR);
+
+      // 波节:cos(kx−φ)=0 → x = φ/k + λ/4 + n·λ/2
+      const step = lam / 2;
+      const nStart = Math.ceil((ovL - phi / k - lam / 4) / step);
+      for (let n = nStart; ; n++) {
+        const xn = phi / k + lam / 4 + n * step;
+        if (xn > ovR) break;
+        // 波节:实心黑点(无字母),下方标注 node
+        ctx.beginPath(); ctx.arc(xn, midY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b'; ctx.fill();
+        ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('node', xn, midY + 21);
+
+        // 波腹:相邻两波节中点
+        const xa = xn + lam / 4;
+        if (xa <= ovR) {
+          const yCrest = midY - 2 * Math.abs(A);
+          const yTrough = midY + 2 * Math.abs(A);
+          ctx.strokeStyle = '#7c3aed'; ctx.fillStyle = '#7c3aed'; ctx.lineWidth = 1.4;
+          // 波峰处:文字在上,箭头指向波腹顶端
+          ctx.beginPath(); ctx.moveTo(xa, yCrest - 16); ctx.lineTo(xa, yCrest - 4); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(xa, yCrest); ctx.lineTo(xa - 4, yCrest - 7); ctx.lineTo(xa + 4, yCrest - 7); ctx.closePath(); ctx.fill();
+          ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('antinode', xa, yCrest - 22);
+          // 波谷处:文字在下,箭头指向波腹底端
+          ctx.beginPath(); ctx.moveTo(xa, yTrough + 16); ctx.lineTo(xa, yTrough + 4); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(xa, yTrough); ctx.lineTo(xa - 4, yTrough + 7); ctx.lineTo(xa + 4, yTrough + 7); ctx.closePath(); ctx.fill();
+          ctx.fillText('antinode', xa, yTrough + 30);
+        }
+      }
+      ctx.fillStyle = '#6d28d9'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⌖ Stationary wave formed in the superposition region', W / 2, 26);
+    } else if (!overlapping) {
+      ctx.fillStyle = '#b45309'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Two waves approaching — press ▶ and watch them meet', W / 2, 26);
+    } else if (!isStanding) {
+      ctx.fillStyle = '#b45309'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Not a stationary wave yet — set λ₁ = λ₂ and A₁ = A₂', W / 2, 26);
+    }
+  }
+
+  // 质点
+  if (P.showPart) {
+    for (let x = 18; x < W - 8; x += 24) {
+      const yy = midY - (y1(x) + y2(x));
+      const disp = Math.abs(yy - midY) > 1.5;
+      if (disp) {
+        ctx.strokeStyle = 'rgba(245,158,11,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, midY); ctx.lineTo(x, yy); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.beginPath(); ctx.arc(x, yy, disp ? 5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = disp ? '#f59e0b' : 'rgba(100,116,139,0.45)'; ctx.fill();
+      if (disp) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }
+  }
+
+  // 方向箭头:波前尚未相遇时显示在波前处
+  if (!overlapping && P.running) {
+    function arrow(cx, dir, color) {
+      const y = midY - 120;
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(cx - 20 * dir, y); ctx.lineTo(cx + 20 * dir, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 28 * dir, y); ctx.lineTo(cx + 16 * dir, y - 7); ctx.lineTo(cx + 16 * dir, y + 7); ctx.closePath(); ctx.fill();
+    }
+    arrow(x1, 1, '#2563eb'); arrow(x2, -1, '#059669');
+  }
+
+  // 图例
+  ctx.font = '13px sans-serif'; ctx.textAlign = 'left';
+  const legend = [['#2563eb','Wave 1 (travelling right →)'],['#059669','Wave 2 (travelling left ←)'],['#dc2626','Resultant wave (superposition)'],['#f59e0b','Particle displacement']];
+  legend.forEach(([c, t], i) => {
+    ctx.fillStyle = c; ctx.fillRect(14, H - 78 + i * 19, 18, 4);
+    ctx.fillStyle = '#334155'; ctx.fillText(t, 40, H - 72 + i * 19);
+  });
+
+  requestAnimationFrame(draw);
+}
+
+// ---- 控件绑定:滑块与数字输入双向同步(数字输入不设上限时不封顶) ----
+function bindPair(rngId, numId, key, onChange) {
+  const rng = document.getElementById(rngId), num = document.getElementById(numId);
+  rng.addEventListener('input', () => { P[key] = +rng.value; num.value = rng.value; onChange && onChange(); });
+  num.addEventListener('input', () => {
+    let v = +num.value;
+    if (isNaN(v)) return;
+    const lo = +rng.min;
+    const hiAttr = num.getAttribute('max');
+    const hi = hiAttr ? +hiAttr : Infinity; // 无 max 属性 → 理论上无上限
+    v = Math.max(lo, Math.min(hi, v));
+    P[key] = v;
+    if (v <= +rng.max) rng.value = v; // 超出滑块范围时滑块停在顶端,数值仍生效
+    onChange && onChange();
+  });
+}
+bindPair('rngA1', 'numA1', 'A1');
+bindPair('rngL1', 'numL1', 'L1');
+bindPair('rngA2', 'numA2', 'A2');
+bindPair('rngL2', 'numL2', 'L2');
+bindPair('rngD', 'numD', 'D', () => { if (!started) resetSim(); });
+
+document.getElementById('rngSpeed').addEventListener('input', e => {
+  P.speed = +e.target.value;
+  document.getElementById('spdVal').textContent = '×' + P.speed.toFixed(1);
+});
+document.getElementById('chkComp').addEventListener('change', e => P.showComp = e.target.checked);
+document.getElementById('chkPart').addEventListener('change', e => P.showPart = e.target.checked);
+document.getElementById('chkStat').addEventListener('change', e => {
+  P.stationary = e.target.checked;
+  document.getElementById('hintPulse').style.display = P.stationary ? 'none' : '';
+  document.getElementById('hintStat').style.display = P.stationary ? '' : 'none';
+  document.querySelector('.sub').textContent = P.stationary
+    ? '两列连续正弦波相向而行,相遇区域叠加形成驻波 —— 观察波节(node)与波腹(antinode)'
+    : '两个半波脉冲(一个波峰 / 波谷)相向而行,相遇时叠加 —— 观察相长与相消干涉中质点的真实位置';
+});
+
+const btnPlay = document.getElementById('btnPlay'), btnStep = document.getElementById('btnStep');
+btnPlay.addEventListener('click', () => {
+  P.running = !P.running;
+  if (P.running) started = true;
+  btnPlay.textContent = P.running ? '⏸ 暂停' : '▶ 播放';
+  btnStep.disabled = P.running;
+});
+btnStep.addEventListener('click', () => { started = true; x1 += SPEED * 0.05; x2 -= SPEED * 0.05; });
+document.getElementById('btnReset').addEventListener('click', () => {
+  P.running = false; started = false;
+  btnPlay.textContent = '▶ 播放'; btnStep.disabled = false;
+  resetSim();
+});
+
+resize();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
